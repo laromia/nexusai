@@ -9,7 +9,16 @@ class ChatMessage(BaseModel):
 
 
 class ChatRequest(BaseModel):
-    provider: Literal["openai", "gemini"]
+    provider: Literal["openai", "gemini", "auto"] = "auto"
+
+    strategy: Literal[
+        "balanced",
+        "cost",
+        "speed",
+        "quality"
+    ] = "balanced"
+
+    fallback: bool = True
     model: str | None = None
 
     messages: list[ChatMessage] = Field(min_length=1)
@@ -32,3 +41,8 @@ class ChatResponse(BaseModel):
     model: str
     content: str
     usage: TokenUsage
+
+    requested_provider: str
+    strategy: str
+    fallback_used: bool
+    fallback_from: str | None = None

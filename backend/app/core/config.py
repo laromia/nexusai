@@ -13,7 +13,7 @@ class Settings(BaseSettings):
     GEMINI_API_KEY: str = ""
 
     OPENAI_MODEL: str = "gpt-4.1-mini"
-    GEMINI_MODEL: str = "gemini-2.5-flash"
+    GEMINI_MODEL: str = "gemini-3.5-flash-lite"
 
     PROVIDER_TIMEOUT: float = 30.0
 

@@ -3,7 +3,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from app.main import app
-from app.api.v1.endpoints.chat import provider_registry
+from app.services.routing import routing_service
 from app.providers.exceptions import (
     InvalidAPIKeyError,
     ProviderTimeoutError,
@@ -18,9 +18,6 @@ class FakeProvider:
     def __init__(self, name):
         self.name = name
 
-    def get_provider_name(self):
-        return self.name
-
     async def generate(self, messages, **kwargs):
         return {
             "provider": self.name,
@@ -34,19 +31,32 @@ class FakeProvider:
         }
 
 
+class FakeRegistry:
+
+    def __init__(self, providers):
+        self.providers = providers
+
+    def get_provider(self, name):
+        return self.providers[name]
+
+
 @pytest.mark.parametrize("provider_name", ["openai", "gemini"])
 def test_chat_success(provider_name, monkeypatch):
 
     monkeypatch.setattr(
-        provider_registry,
-        "get_provider",
-        lambda name: FakeProvider(name)
+        routing_service,
+        "registry",
+        FakeRegistry({
+            "openai": FakeProvider("openai"),
+            "gemini": FakeProvider("gemini"),
+        })
     )
 
     response = client.post(
         "/api/v1/chat/",
         json={
             "provider": provider_name,
+            "fallback": True,
             "messages": [
                 {
                     "role": "user",
@@ -63,6 +73,7 @@ def test_chat_success(provider_name, monkeypatch):
     assert data["provider"] == provider_name
     assert data["content"] == "This is a test response."
     assert data["usage"]["total_tokens"] == 18
+    assert data["fallback_used"] is False
 
 
 def test_chat_invalid_api_key(monkeypatch):
@@ -73,15 +84,18 @@ def test_chat_invalid_api_key(monkeypatch):
             raise InvalidAPIKeyError("Invalid test key.")
 
     monkeypatch.setattr(
-        provider_registry,
-        "get_provider",
-        lambda name: InvalidProvider()
+        routing_service,
+        "registry",
+        FakeRegistry({
+            "openai": InvalidProvider()
+        })
     )
 
     response = client.post(
         "/api/v1/chat/",
         json={
             "provider": "openai",
+            "fallback": False,
             "messages": [
                 {
                     "role": "user",
@@ -102,15 +116,18 @@ def test_chat_timeout(monkeypatch):
             raise ProviderTimeoutError("Test timeout.")
 
     monkeypatch.setattr(
-        provider_registry,
-        "get_provider",
-        lambda name: TimeoutProvider()
+        routing_service,
+        "registry",
+        FakeRegistry({
+            "gemini": TimeoutProvider()
+        })
     )
 
     response = client.post(
         "/api/v1/chat/",
         json={
             "provider": "gemini",
+            "fallback": False,
             "messages": [
                 {
                     "role": "user",
