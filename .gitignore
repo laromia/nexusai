@@ -14,3 +14,5 @@ venv/
 # Testing
 .pytest_cache/
 .coverage
+
+backend/data/

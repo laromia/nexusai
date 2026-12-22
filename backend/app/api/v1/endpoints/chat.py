@@ -1,5 +1,7 @@
 from fastapi import APIRouter, HTTPException
 
+from fastapi.concurrency import run_in_threadpool
+from app.db.usage import record_usage
 from app.schemas.chat import (
     ChatRequest,
     ChatResponse,
@@ -39,7 +41,7 @@ async def chat(request: ChatRequest):
             max_output_tokens=request.max_output_tokens
         )
 
-        return ChatResponse(
+        response = ChatResponse(
             provider=result["provider"],
             model=result["model"],
             content=result["content"],
@@ -47,8 +49,11 @@ async def chat(request: ChatRequest):
             requested_provider=result["requested_provider"],
             strategy=result["strategy"],
             fallback_used=result["fallback_used"],
-            fallback_from=result["fallback_from"]
+            fallback_from=result["fallback_from"],
         )
+
+        await run_in_threadpool(record_usage, response)
+        return response
 
     except InvalidAPIKeyError as exc:
         raise HTTPException(
